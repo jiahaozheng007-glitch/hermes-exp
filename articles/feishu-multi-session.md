@@ -67,6 +67,61 @@ hermes gateway start
 └── 群: Hermes-设计      ← 直接说话，独立 session
 ```
 
+## 飞书群 Session 机制详解
+
+### 每个群是独立 Session 吗？
+
+**是的。** 每个飞书群聊对应一个独立的 session，互不干扰。你在"日常"群说的话不会出现在"开发"群的上下文里。
+
+Session Key 格式：
+```
+飞书群聊：agent:main:feishu:group:<chat_id>:<user_id>
+飞书私聊：agent:main:feishu:dm:<chat_id>
+```
+
+每个群有唯一的 `chat_id`（`oc_xxx`），所以每个群天然就是一个独立的 session 边界。
+
+### Session 存储在哪？
+
+**所有平台的 session 都存在同一个 SQLite 数据库里**，包括飞书、Telegram、Discord、CLI：
+
+```
+~/.hermes/state.db
+```
+
+这意味着：
+- 飞书群的对话记录 **不会丢失**，和 CLI 的 session 一样持久化
+- 可以用 `session_search` 全文搜索（FTS5）跨所有平台的 session
+- 可以用 `hermes --resume <session_id>` 恢复任何平台的历史 session
+
+### 与 Hermes Desktop 的关系
+
+飞书群 session 和 Hermes Desktop CLI 的 session **完全等价**，都在同一个数据库里。区别在于：
+
+| 对比项 | Hermes Desktop / CLI | 飞书群聊 |
+|--------|---------------------|---------|
+| Session 存储 | `~/.hermes/state.db` | 同一个 `state.db` |
+| 上下文隔离 | 侧边栏切换 session | 不同群 = 不同 session |
+| 搜索历史 | `session_search` | 同样可用 `session_search` |
+| 恢复 session | `hermes --resume` | 同样可用 `hermes --resume` |
+| 交互方式 | 键盘 + 终端 | 手机飞书 App |
+
+**一句话：飞书群聊就是"手机端的多 session 侧边栏"。** 每个群 = Desktop 上的一个 session tab。
+
+### 跨平台恢复
+
+如果在飞书群聊过一个重要话题，之后想在 Desktop CLI 继续：
+
+```bash
+# 先搜到那个 session
+hermes search "飞书群里的关键词"
+
+# 然后恢复
+hermes --resume <session_id>
+```
+
+反过来也行——CLI 的 session 可以通过 `/handoff feishu` 转到飞书继续。
+
 ## 按群精细控制（可选）
 
 如果想某些群要 @、某些群不要，可以在 `config.yaml` 中配置：
